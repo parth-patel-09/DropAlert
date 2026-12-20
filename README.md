@@ -21,7 +21,6 @@ automated_price_drop_project/
 ├── scraper.py
 ├── main.py
 ├── worker.py
-├── mock_store.py
 ├── test_suite.py
 ├── requirements.txt
 ├── .env
@@ -33,14 +32,13 @@ automated_price_drop_project/
 
 ## ⚙️ Features
 
-- Track product prices using product URLs.
+- Track product prices using external product URLs.
 - Set custom target prices for products.
-- Scrape product names and prices automatically.
+- Scrape product names and prices automatically from external websites.
 - Store tracking information in PostgreSQL.
 - Monitor prices using a background worker.
 - Generate console alerts when prices drop.
 - REST API endpoints to create and view price trackers.
-- Local mock store for testing without external websites.
 
 ## 🐘 PostgreSQL Setup
 
@@ -100,12 +98,13 @@ API documentation:
 
 http://127.0.0.1:8000/docs
 
-**Alternative:** Run `run_all.bat` to start both services in separate terminals on Windows.
+**Alternative:** Run `run_all.bat` or `run_all.ps1` to start both services in separate terminals on Windows.
 
 ## 🔗 API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
+| GET | `/` | Health check |
 | POST | `/alerts` | Create a product price tracker |
 | GET | `/alerts` | View active trackers |
 | GET | `/alerts?active_only=false` | View all trackers |
@@ -121,27 +120,20 @@ http://127.0.0.1:8000/docs
 
 ## 🧪 Testing
 
-Run the automated test suite:
+Run the automated test suite (requires `httpx` for FastAPI's `TestClient`):
 
 ```bash
+pip install httpx
 python test_suite.py
 ```
 
-For offline testing, start the mock store:
+To test against a live external website, create an alert with a real product URL:
 
 ```bash
-uvicorn mock_store:app --port 8001
+curl -X POST "http://127.0.0.1:8000/alerts" -H "Content-Type: application/json" -d "{\"product_url\": \"https://example.com/product/1\", \"target_price\": 1499.00}"
 ```
 
-Example product page:
-
-http://127.0.0.1:8001/product/keyboard
-
-To simulate a price drop:
-
-```bash
-curl -X POST "http://127.0.0.1:8001/product/keyboard/set-price?new_price=1399"
-```
+Then run `python worker.py` to scrape and check prices from the external site.
 
 ## 🔮 Future Improvements
 

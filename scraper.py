@@ -30,7 +30,7 @@ DEFAULT_HEADERS = {
         "text/html,application/xhtml+xml,application/xml;"
         "q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8"
     ),
-    "Accept-Encoding": "gzip, deflate, br",
+    "Accept-Encoding": "gzip, deflate",
     "Connection": "keep-alive",
 }
 
@@ -108,7 +108,7 @@ def extract_product_name(soup: BeautifulSoup) -> str:
     if title_tag and title_tag.get_text(strip=True):
         title_text = title_tag.get_text(strip=True)
         # Remove common site name suffixes like ' | StoreName' or ' - Site'
-        cleaned_title = re.split(r"[\s\-_\|]+", title_text)[0].strip()
+        cleaned_title = re.split(r"\s+[\-\|_]\s+", title_text)[0].strip()
         if cleaned_title:
             return cleaned_title
         return title_text
@@ -122,12 +122,13 @@ def extract_price(soup: BeautifulSoup, page_text: str) -> Optional[float]:
     Locates and cleans the product price from the BeautifulSoup parsed tree.
     Tries structured selectors first, then meta tags, then regex heuristics.
     """
-    # 1. Check Schema.org meta tag: <meta itemprop="price" content="1499.00">
-    meta_price = soup.find("meta", itemprop="price")
-    if meta_price and meta_price.get("content"):
-        parsed = clean_price_string(meta_price["content"])
-        if parsed is not None:
-            return parsed
+    # 1. Check Schema.org & Open Graph price meta tags
+    for attr_name, attr_val in [("itemprop", "price"), ("property", "product:price:amount"), ("property", "og:price:amount")]:
+        meta_price = soup.find("meta", attrs={attr_name: attr_val})
+        if meta_price and meta_price.get("content"):
+            parsed = clean_price_string(meta_price["content"])
+            if parsed is not None:
+                return parsed
 
     # 2. Check common e-commerce CSS selectors
     for selector in PRICE_SELECTORS:

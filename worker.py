@@ -1,7 +1,7 @@
 """
 Background automation worker for the Automated Price Drop Alert Tracker.
 Continuously polls active alert trackers, scrapes the latest product prices,
-updates the SQLite database, and prints notifications when prices drop.
+updates the PostgreSQL database, and prints notifications when prices drop.
 """
 
 import os
