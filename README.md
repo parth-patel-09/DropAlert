@@ -25,8 +25,6 @@ automated_price_drop_project/
 ├── requirements.txt
 ├── .env
 ├── .gitignore
-├── run_all.bat
-├── run_all.ps1
 └── README.md
 ```
 
@@ -97,8 +95,6 @@ python worker.py
 API documentation:
 
 http://127.0.0.1:8000/docs
-
-**Alternative:** Run `run_all.bat` or `run_all.ps1` to start both services in separate terminals on Windows.
 
 ## 🔗 API Endpoints
 
