@@ -6,6 +6,7 @@ Exposes RESTful endpoints to register new price trackers and list active tracker
 from contextlib import asynccontextmanager
 from typing import List, Optional
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, HttpUrl
 from sqlalchemy.orm import Session
 from database import Alert, get_db, init_db
@@ -27,6 +28,14 @@ app = FastAPI(
     description="A lightweight backend to track e-commerce product prices and receive drop alerts.",
     version="1.0.0",
     lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 

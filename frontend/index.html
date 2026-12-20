@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Price Drop Alert Tracker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Price Drop Alert Tracker</h1>
+        <p class="subtitle">Track product prices and get alerted when they drop below your target.</p>
+      </div>
+      <div class="status-pill" id="api-status">Checking API...</div>
+    </header>
+
+    <section class="card">
+      <h2>Add New Price Tracker</h2>
+      <form id="alert-form">
+        <div class="form-row">
+          <div class="field grow">
+            <label for="product-url">Product URL</label>
+            <input
+              type="url"
+              id="product-url"
+              placeholder="https://example.com/product/123"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="target-price">Target Price</label>
+            <input
+              type="number"
+              id="target-price"
+              placeholder="1499.00"
+              step="0.01"
+              min="0.01"
+              required
+            />
+          </div>
+          <div class="field btn-field">
+            <button type="submit" id="submit-btn">Track Price</button>
+          </div>
+        </div>
+        <p id="form-message" class="message" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="list-header">
+        <h2>Tracked Products</h2>
+        <div class="controls">
+          <label class="toggle">
+            <input type="checkbox" id="active-only" checked />
+            <span>Active only</span>
+          </label>
+          <button type="button" id="refresh-btn" class="secondary">Refresh</button>
+        </div>
+      </div>
+
+      <div id="alerts-list" class="alerts-list">
+        <p class="empty">Loading trackers...</p>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
