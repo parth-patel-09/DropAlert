@@ -1,10 +1,11 @@
 # 🚀 DropAlert – Automated Price Drop Alert Tracker
 
-DropAlert is a Python-based backend application that monitors e-commerce product prices, detects price drops against user-defined target prices, stores tracking information in PostgreSQL, and generates automated console alerts.
+DropAlert is a full-stack application that monitors e-commerce product prices, detects price drops against user-defined target prices, stores tracking information in PostgreSQL, and provides a separate web dashboard alongside automated console alerts.
 
 ## 🛠️ Tech Stack
 
 - **Backend:** FastAPI
+- **Frontend:** HTML, CSS, JavaScript
 - **Database:** PostgreSQL
 - **ORM:** SQLAlchemy
 - **Database Driver:** Psycopg 3
@@ -17,13 +18,18 @@ DropAlert is a Python-based backend application that monitors e-commerce product
 ```text
 automated_price_drop_project/
 │
-├── database.py
-├── scraper.py
-├── main.py
-├── worker.py
-├── test_suite.py
-├── requirements.txt
-├── .env
+├── backend/
+│   ├── database.py
+│   ├── scraper.py
+│   ├── main.py
+│   ├── worker.py
+│   ├── test_suite.py
+│   ├── requirements.txt
+│   └── .env
+├── frontend/
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
 ├── .gitignore
 └── README.md
 ```
@@ -47,7 +53,7 @@ automated_price_drop_project/
 CREATE DATABASE dropalert_db;
 ```
 
-3. Create a `.env` file in the project directory:
+3. Create a `.env` file inside `backend/`:
 
 ```env
 DATABASE_URL=postgresql+psycopg://postgres:your_password@localhost:5432/dropalert_db
@@ -75,7 +81,7 @@ venv\Scripts\activate
 Install dependencies:
 
 ```bash
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 ```
 
 ## ▶️ Running the Application
@@ -83,18 +89,25 @@ pip install -r requirements.txt
 Run FastAPI in Terminal 1:
 
 ```bash
+cd backend
 uvicorn main:app --reload --port 8000
 ```
 
 Run the background worker in Terminal 2:
 
 ```bash
+cd backend
 python worker.py
 ```
 
-API documentation:
+Run the separate frontend in Terminal 3:
 
-http://127.0.0.1:8000/docs
+```bash
+python -m http.server 3000 --directory frontend
+```
+
+- Frontend UI: http://127.0.0.1:3000
+- API documentation: http://127.0.0.1:8000/docs
 
 ## 🔗 API Endpoints
 
@@ -120,6 +133,7 @@ Run the automated test suite (requires `httpx` for FastAPI's `TestClient`):
 
 ```bash
 pip install httpx
+cd backend
 python test_suite.py
 ```
 
