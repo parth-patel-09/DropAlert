@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, HttpUrl
 from sqlalchemy.orm import Session
 from database import Alert, get_db, init_db
-from scraper import scrape_product
+from scraper import is_amazon_url, scrape_product
 
 
 @asynccontextmanager
@@ -101,12 +101,18 @@ def create_alert(payload: AlertCreate, db: Session = Depends(get_db)):
             detail="product_url must start with http:// or https://"
         )
 
+    if not is_amazon_url(url_str):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only Amazon product URLs are supported right now."
+        )
+
     # Perform initial scrape to populate product name and current price
     scraped_name, scraped_price = scrape_product(url_str)
 
     # Initialize new Alert record
     new_alert = Alert(
-        product_name=scraped_name or "Test Product",
+        product_name=scraped_name or "Amazon Product",
         product_url=url_str,
         target_price=payload.target_price,
         current_price=scraped_price,
