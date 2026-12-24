@@ -1,13 +1,19 @@
 """
 Web scraping module for the Automated Price Drop Alert Tracker.
-Fetches product pages and extracts product names and numeric prices.
+Uses the Apify Amazon Product Scraper actor (BG3WDrGdteHgZgbPK) to fetch
+product details and numeric prices from Amazon product URLs.
 """
 
 import logging
+import os
 import re
-from typing import Optional, Tuple
-import requests
-from bs4 import BeautifulSoup
+from typing import Any, Optional, Tuple
+from urllib.parse import urlparse
+
+from apify_client import ApifyClient
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Configure logging
 logger = logging.getLogger("price_scraper")
@@ -18,64 +24,48 @@ if not logger.handlers:
     logger.addHandler(handler)
     logger.setLevel(logging.INFO)
 
-# Standard browser request headers to avoid simple bot blockers
-DEFAULT_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/123.0.0.0 Safari/537.36"
-    ),
-    "Accept-Language": "en-US,en;q=0.9",
-    "Accept": (
-        "text/html,application/xhtml+xml,application/xml;"
-        "q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8"
-    ),
-    "Accept-Encoding": "gzip, deflate",
-    "Connection": "keep-alive",
-}
-
-# Common price CSS selectors used by e-commerce templates
-PRICE_SELECTORS = [
-    "[itemprop='price']",
-    ".price",
-    "#price",
-    ".current-price",
-    ".product-price",
-    ".sale-price",
-    ".offer-price",
-    ".pdp-price",
-    ".a-price .a-offscreen",
-    ".a-price-whole",
-    "span.price",
-    "div.price",
-    "p.price",
-]
+APIFY_ACTOR_ID = "BG3WDrGdteHgZgbPK"
 
 
-def clean_price_string(price_str: str) -> Optional[float]:
+def is_amazon_url(url: str) -> bool:
+    """Returns True if the given URL belongs to an Amazon domain."""
+    try:
+        hostname = (urlparse(url).hostname or "").lower()
+        return hostname == "amazon.com" or hostname.endswith(".amazon.com") or "amazon." in hostname
+    except Exception:
+        return False
+
+
+def clean_price_string(price_val: Any) -> Optional[float]:
     """
-    Cleans a price string by removing currency symbols, labels, and commas,
-    then converts it into a float.
+    Cleans a price value (float, int, dict, or string) into a float.
 
     Examples:
-        "₹1,499"     -> 1499.0
-        "$1,499.99"  -> 1499.99
-        "Rs. 2,500"  -> 2500.0
-        "Price: €99" -> 99.0
+        1499.0                -> 1499.0
+        {"value": 1499.99}    -> 1499.99
+        "₹1,499"              -> 1499.0
+        "$1,499.99"           -> 1499.99
     """
-    if not price_str or not isinstance(price_str, str):
+    if price_val is None:
         return None
 
-    # Step 1: Remove common currency symbols and prefixes using string methods
-    cleaned = price_str.strip()
+    if isinstance(price_val, (int, float)):
+        return float(price_val)
+
+    if isinstance(price_val, dict):
+        if "value" in price_val and price_val["value"] is not None:
+            return clean_price_string(price_val["value"])
+        return None
+
+    if not isinstance(price_val, str):
+        return None
+
+    cleaned = price_val.strip()
     currency_tokens = ["₹", "$", "€", "£", "¥", "Rs.", "Rs", "INR", "USD", "EUR", "Price:", ":"]
     for token in currency_tokens:
         cleaned = cleaned.replace(token, "")
 
-    # Step 2: Remove commas used as thousands separators
     cleaned = cleaned.replace(",", "").strip()
-
-    # Step 3: Extract the numeric pattern (integer or decimal)
     match = re.search(r"\d+(?:\.\d+)?", cleaned)
     if match:
         try:
@@ -86,108 +76,70 @@ def clean_price_string(price_str: str) -> Optional[float]:
     return None
 
 
-def extract_product_name(soup: BeautifulSoup) -> str:
+def scrape_product(url: str, timeout: int = 120) -> Tuple[str, Optional[float]]:
     """
-    Attempts to extract the product name from standard HTML elements.
-    Falls back to 'Test Product' if no suitable name is detected.
-    """
-    # 1. Check Open Graph meta tag
-    og_title = soup.find("meta", property="og:title")
-    if og_title and og_title.get("content"):
-        content = og_title["content"].strip()
-        if content:
-            return content
-
-    # 2. Check <h1> tag (common for product detail pages)
-    h1 = soup.find("h1")
-    if h1 and h1.get_text(strip=True):
-        return h1.get_text(strip=True)
-
-    # 3. Check HTML <title> tag
-    title_tag = soup.find("title")
-    if title_tag and title_tag.get_text(strip=True):
-        title_text = title_tag.get_text(strip=True)
-        # Remove common site name suffixes like ' | StoreName' or ' - Site'
-        cleaned_title = re.split(r"\s+[\-\|_]\s+", title_text)[0].strip()
-        if cleaned_title:
-            return cleaned_title
-        return title_text
-
-    # Default fallback
-    return "Test Product"
-
-
-def extract_price(soup: BeautifulSoup, page_text: str) -> Optional[float]:
-    """
-    Locates and cleans the product price from the BeautifulSoup parsed tree.
-    Tries structured selectors first, then meta tags, then regex heuristics.
-    """
-    # 1. Check Schema.org & Open Graph price meta tags
-    for attr_name, attr_val in [("itemprop", "price"), ("property", "product:price:amount"), ("property", "og:price:amount")]:
-        meta_price = soup.find("meta", attrs={attr_name: attr_val})
-        if meta_price and meta_price.get("content"):
-            parsed = clean_price_string(meta_price["content"])
-            if parsed is not None:
-                return parsed
-
-    # 2. Check common e-commerce CSS selectors
-    for selector in PRICE_SELECTORS:
-        el = soup.select_one(selector)
-        if el:
-            # Check content attribute if present, else visible text
-            val = el.get("content") or el.get_text()
-            parsed = clean_price_string(val)
-            if parsed is not None:
-                return parsed
-
-    # 3. Heuristic fallback: search text for currency symbols followed by numbers
-    currency_regex = re.compile(
-        r"(?:₹|\$|€|£|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)",
-        re.IGNORECASE
-    )
-    match = currency_regex.search(page_text)
-    if match:
-        parsed = clean_price_string(match.group(1))
-        if parsed is not None:
-            return parsed
-
-    return None
-
-
-def scrape_product(url: str, timeout: int = 10) -> Tuple[str, Optional[float]]:
-    """
-    Fetches a webpage and extracts the product name and current price.
+    Scrapes an Amazon product page using the Apify Amazon Product Scraper actor
+    and extracts the product name and current price.
 
     Args:
-        url (str): The URL of the product page to scrape.
-        timeout (int): Request timeout in seconds (default 10s).
+        url (str): The Amazon product URL to scrape.
+        timeout (int): Actor run timeout in seconds (default 120s).
 
     Returns:
-        Tuple[str, Optional[float]]: A tuple containing (product_name, current_price).
-        If the price cannot be scraped or the request fails, price will be None.
+        Tuple[str, Optional[float]]: (product_name, current_price).
+        If the API token is missing, URL is not Amazon, or scraping fails,
+        price will be None.
     """
-    try:
-        response = requests.get(
-            url,
-            headers=DEFAULT_HEADERS,
-            timeout=timeout,
-            allow_redirects=True
-        )
-        response.raise_for_status()
+    if not is_amazon_url(url):
+        logger.warning("Rejected non-Amazon URL: '%s'", url)
+        return "Amazon Product", None
 
-        soup = BeautifulSoup(response.text, "html.parser")
-        product_name = extract_product_name(soup)
-        current_price = extract_price(soup, response.text)
+    api_token = os.getenv("APIFY_API_TOKEN", "").strip()
+    if not api_token:
+        logger.error("APIFY_API_TOKEN is not set in environment/.env. Cannot scrape '%s'.", url)
+        return "Amazon Product", None
+
+    try:
+        client = ApifyClient(api_token)
+        run_input = {
+            "categoryOrProductUrls": [{"url": url}],
+            "maxItemsPerStartUrl": 1,
+        }
+
+        logger.info("Running Apify Amazon Product Scraper (%s) for '%s'", APIFY_ACTOR_ID, url)
+        run = client.actor(APIFY_ACTOR_ID).call(run_input=run_input, timeout_secs=timeout)
+
+        dataset_id = run.get("defaultDatasetId") if run else None
+        if not dataset_id:
+            logger.warning("Apify actor returned no dataset for '%s'", url)
+            return "Amazon Product", None
+
+        items = list(client.dataset(dataset_id).iterate_items())
+        if not items:
+            logger.warning("Apify dataset is empty for '%s'", url)
+            return "Amazon Product", None
+
+        item = items[0]
+        product_name = (
+            item.get("title")
+            or item.get("name")
+            or item.get("productTitle")
+            or "Amazon Product"
+        ).strip()
+
+        raw_price = (
+            item.get("price")
+            or item.get("currentPrice")
+            or item.get("offerPrice")
+        )
+        current_price = clean_price_string(raw_price)
 
         logger.info(
-            "Scraped '%s': Name='%s', Price=%s",
+            "Scraped Amazon product '%s': Name='%s', Price=%s",
             url, product_name, current_price
         )
         return product_name, current_price
 
-    except requests.RequestException as e:
-        logger.warning("Network/HTTP error scraping '%s': %s", url, e)
-        return "Test Product", None
     except Exception as e:
-        logger.error("Unexpected error scraping '%s': %s", url, e)
-        return "Test Product", None
+        logger.error("Apify scraping error for '%s': %s", url, e)
+        return "Amazon Product", None
