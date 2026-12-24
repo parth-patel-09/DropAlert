@@ -3,12 +3,16 @@ FastAPI application for the Automated Price Drop Alert Tracker.
 Exposes RESTful endpoints to register new price trackers and list active trackers.
 """
 
+import os
+import sys
 from contextlib import asynccontextmanager
 from typing import List, Optional
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, HttpUrl
 from sqlalchemy.orm import Session
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from database import Alert, get_db, init_db
 from scraper import is_amazon_url, scrape_product
 
